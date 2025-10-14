@@ -19,10 +19,14 @@ interface LoginProps {
 }
 
 const Login: React.FC<LoginProps> = ({ onLogin }) => {
+  // 初始化时尝试从 localStorage 读取记住的邮箱和密码
+  const rememberedEmail = localStorage.getItem("rememberedEmail") || "";
+  const rememberedPassword = localStorage.getItem("rememberedPassword") || "";
+  const remembered = Boolean(rememberedEmail && rememberedPassword);
   const [formData, setFormData] = useState<LoginFormData>({
-    email: "",
-    password: "",
-    rememberMe: false,
+    email: rememberedEmail,
+    password: rememberedPassword,
+    rememberMe: remembered,
   });
   const [errors, setErrors] = useState<LoginFormErrors>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -61,6 +65,14 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
     if (!validateForm()) return;
     setIsLoading(true);
     try {
+      // 记住我：保存邮箱和密码到 localStorage，否则清除
+      if (formData.rememberMe) {
+        localStorage.setItem("rememberedEmail", formData.email);
+        localStorage.setItem("rememberedPassword", formData.password);
+      } else {
+        localStorage.removeItem("rememberedEmail");
+        localStorage.removeItem("rememberedPassword");
+      }
       await onLogin(formData);
     } catch (error) {
       console.error("Login error:", error);

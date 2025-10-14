@@ -5,8 +5,11 @@ import {
   Navigate,
   useNavigate,
 } from "react-router-dom";
+
 import Login from "./components/Login/Login";
 import Register from "./components/Register/Register";
+import Dashboard from "./components/Dashboard/Dashboard";
+import RequireAuth from "./components/Auth/RequireAuth";
 import { message } from "antd";
 import "./App.css";
 
@@ -24,32 +27,54 @@ interface RegisterFormData {
   agreeToTerms: boolean;
 }
 
-// AppContent 组件包含路由和业务逻辑
 function AppContent() {
   const navigate = useNavigate();
+  const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
   const handleLogin = async (data: LoginFormData) => {
-    console.log("Login attempt:", data);
-    // TODO: 实现实际的登录逻辑
-    // 这里应该调用API进行用户认证
     try {
-      // 模拟API调用
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const res = await fetch(`${API_BASE}/v1/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          email: data.email,
+          password: data.password,
+        }),
+      });
 
-      // 登录成功后的处理
-      message.success("登录成功！");
-
-      // TODO: 保存用户token、跳转到主页面等
-      if (data.rememberMe) {
-        localStorage.setItem("rememberMe", "true");
+      if (res.ok) {
+        const body = (await res.json().catch(() => ({}))) as {
+          token?: string;
+        };
+        if (body?.token) {
+          // 记住我：使用 localStorage；否则使用 sessionStorage
+          if (data.rememberMe) {
+            localStorage.setItem("token", body.token);
+          } else {
+            sessionStorage.setItem("token", body.token);
+          }
+          await message.success("登录成功！", 1);
+          navigate("/dashboard");
+        } else {
+          message.warning("登录成功，但未返回 token");
+        }
+      } else {
+        const err = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          message?: string;
+        };
+        message.error(
+          "登录失败：" + (err?.error || err?.message || res.statusText)
+        );
       }
     } catch (error) {
-      console.error("Login failed:", error);
-      message.error("登录失败，请检查您的凭据！");
+      message.error("网络错误，登录失败" + error);
     }
   };
 
-  const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
   const handleRegister = async (data: RegisterFormData) => {
     try {
       const res = await fetch(`${API_BASE}/v1/auth/register`, {
@@ -68,7 +93,16 @@ function AppContent() {
         navigate("/login");
       } else {
         const err = await res.json().catch(() => ({}));
-        message.error("注册失败：" + (err.message || "请检查输入或稍后重试"));
+        let msg = err.message || "请检查输入或稍后重试";
+        if (
+          (err.error &&
+            typeof err.error === "string" &&
+            err.error.includes("UNIQUE constraint failed: users.email")) ||
+          (msg && msg.includes("UNIQUE constraint failed: users.email"))
+        ) {
+          msg = "该邮箱已被注册，请直接登录或找回密码。";
+        }
+        message.error("注册失败：" + msg);
       }
     } catch (error) {
       message.error("网络错误，注册失败" + error);
@@ -83,6 +117,16 @@ function AppContent() {
         path="/register"
         element={<Register onRegister={handleRegister} />}
       />
+      {/* 受保护路由：未登录自动跳转到 /login */}
+      <Route
+        path="/dashboard"
+        element={
+          <RequireAuth>
+            <Dashboard />
+          </RequireAuth>
+        }
+      />
+      {/* 未来其他需要登录的页面也可用 RequireAuth 包裹 */}
     </Routes>
   );
 }
