@@ -1,5 +1,5 @@
 import React from "react";
-
+import { message } from "antd";
 interface FileDownloadProps {
   fileId: number;
   fileName: string;
@@ -19,7 +19,7 @@ const FileDownload: React.FC<FileDownloadProps> = ({
       headers: { Authorization: token ? `Bearer ${token}` : "" },
     });
     if (!res.ok) {
-      alert("下载失败");
+      message.error("下载失败");
       return;
     }
     const blob = await res.blob();

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { message } from "antd";
 
 interface FileUploadProps {
   path?: string;
@@ -7,8 +8,8 @@ interface FileUploadProps {
 }
 
 const FileUpload: React.FC<FileUploadProps> = ({
-  path = "/documents",
-  parentId = 0,
+  path = "/",
+  // parentId = 0,
   onSuccess,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -34,28 +35,26 @@ const FileUpload: React.FC<FileUploadProps> = ({
       formData.append("path", path);
       formData.append("description", description);
       formData.append("is_public", String(isPublic));
-      formData.append("parent_id", String(parentId));
-      // 其他参数可按需添加
+
       const token =
         localStorage.getItem("token") || sessionStorage.getItem("token");
-      const res = await fetch(
-        `/v1/files/upload?overwrite=${overwrite}&parent_id=${parentId}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: token ? `Bearer ${token}` : "",
-          },
-          body: formData,
-        }
-      );
+      const res = await fetch(`/v1/files/upload?overwrite=${overwrite}`, {
+        method: "POST",
+        headers: {
+          Authorization: token ? `Bearer ${token}` : "",
+        },
+        body: formData,
+      });
       if (!res.ok) throw new Error(await res.text());
       if (onSuccess) onSuccess();
       if (fileInputRef.current) fileInputRef.current.value = "";
       setDescription("");
       setError(null);
-      alert("上传成功！");
+      message.success("上传成功！");
     } catch (e: undefined | unknown) {
-      setError((e as Error)?.message || "上传失败");
+      const msg = (e as Error)?.message || "上传失败";
+      setError(msg);
+      message.error(msg);
     } finally {
       setUploading(false);
     }

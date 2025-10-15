@@ -1,5 +1,5 @@
 import React from "react";
-
+import { message, Modal } from "antd";
 interface FileDeleteProps {
   fileId: number;
   fileName: string;
@@ -12,31 +12,34 @@ const FileDelete: React.FC<FileDeleteProps> = ({
   onSuccess,
 }) => {
   const handleDelete = async () => {
-    if (!confirm(`确定要删除文件"${fileName}"吗？此操作不可撤销。`)) {
-      return;
-    }
-
-    try {
-      const token =
-        localStorage.getItem("token") || sessionStorage.getItem("token");
-      const res = await fetch(`/v1/files/${fileId}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: token ? `Bearer ${token}` : "",
-        },
-      });
-
-      if (!res.ok) {
-        const error = await res.text();
-        alert(`删除失败: ${error}`);
-        return;
-      }
-
-      alert("文件删除成功！");
-      if (onSuccess) onSuccess();
-    } catch (error) {
-      alert(`删除失败: ${error}`);
-    }
+    Modal.confirm({
+      title: `确定要删除文件"${fileName}"吗？`,
+      content: "此操作不可撤销。",
+      okText: "确定",
+      okType: "danger",
+      cancelText: "取消",
+      onOk: async () => {
+        try {
+          const token =
+            localStorage.getItem("token") || sessionStorage.getItem("token");
+          const res = await fetch(`/v1/files/${fileId}`, {
+            method: "DELETE",
+            headers: {
+              Authorization: token ? `Bearer ${token}` : "",
+            },
+          });
+          if (!res.ok) {
+            const error = await res.text();
+            message.error(`删除失败: ${error}`);
+            return;
+          }
+          message.success("文件删除成功！");
+          if (onSuccess) onSuccess();
+        } catch (error) {
+          message.error(`删除失败: ${error}`);
+        }
+      },
+    });
   };
 
   return (

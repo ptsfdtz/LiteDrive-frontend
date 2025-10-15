@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import FileUpload from "./components/FileUpload";
 import FileDetail from "./components/FileDetail";
 import FileDownload from "./components/FileDownload";
 import FileDelete from "./components/FileDelete";
-
+import FolderCreate from "./components/FolderCreate";
+import styles from "./Dashboard.module.css";
 interface FileItem {
   id: number;
   name: string;
@@ -11,14 +13,16 @@ interface FileItem {
   size: number;
   created_at: string;
   updated_at: string;
+  is_dir?: boolean;
+  path?: string;
 }
 
 const Dashboard: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [files, setFiles] = useState<FileItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // 可扩展为受控参数
-  const [path] = useState("/documents");
+  const path = searchParams.get("path") || "/";
   const [page] = useState(1);
   const [limit] = useState(20);
   const [detailId, setDetailId] = useState<number | null>(null);
@@ -78,10 +82,36 @@ const Dashboard: React.FC = () => {
     }
   };
 
+  const handleFolderClick = (folderPath: string) => {
+    setSearchParams({ path: folderPath });
+  };
+
+  const handleGoBack = () => {
+    const parts = path.split("/").filter(Boolean);
+    if (parts.length > 1) {
+      parts.pop();
+      setSearchParams({ path: "/" + parts.join("/") });
+    } else {
+      setSearchParams({ path: "/" });
+    }
+  };
+
   return (
     <div style={{ padding: 32 }}>
       <h1>欢迎来到 LiteDrive 控制台</h1>
       <p>这里是你的个人云盘首页。</p>
+
+      <div style={{ marginBottom: 16 }}>
+        <strong>当前路径：</strong> {path}
+        {path !== "/" && (
+          <button onClick={handleGoBack} style={{ marginLeft: 16 }}>
+            返回上级
+          </button>
+        )}
+      </div>
+
+      <FolderCreate currentPath={path} onSuccess={fetchFiles} />
+
       <h2>文件列表</h2>
       {loading && <div>加载中...</div>}
       {error && <div style={{ color: "red" }}>{error}</div>}
@@ -109,12 +139,27 @@ const Dashboard: React.FC = () => {
           ) : (
             files.map((f) => (
               <tr key={f.id}>
-                <td>{f.name}</td>
-                <td>{f.size}</td>
+                <td>
+                  {f.is_dir ? (
+                    <button
+                      onClick={() =>
+                        handleFolderClick(f.path || `${path}/${f.name}`)
+                      }
+                      className={styles.linkButton}
+                    >
+                      📁 {f.name}
+                    </button>
+                  ) : (
+                    <span>📄 {f.name}</span>
+                  )}
+                </td>
+                <td>{f.is_dir ? "-" : f.size}</td>
                 <td>{f.created_at}</td>
                 <td>{f.updated_at}</td>
                 <td>
-                  <FileDownload fileId={f.id} fileName={f.name} />
+                  {!f.is_dir && (
+                    <FileDownload fileId={f.id} fileName={f.name} />
+                  )}
                   <button
                     style={{ marginLeft: 8 }}
                     onClick={() => setDetailId(f.id)}
